@@ -6,6 +6,7 @@ SCREEN_WIDTH = 480
 SCREEN_HEIGHT = 480
 GRID_SIZE = 20
 SCREEN_CENTER = (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)
+TITLE = 'Изгиб Питона'
 
 # Colors
 BOARD_BACKGROUND_COLOR = (0, 0, 0)
@@ -24,7 +25,6 @@ SPEED = 10
 
 # Screen setup
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-pygame.display.set_caption('Изгиб Питона')
 clock = pygame.time.Clock()
 
 
@@ -66,6 +66,8 @@ class Apple(GameObject):
 class Snake(GameObject):
     """The player-controlled snake."""
 
+    record = 1
+
     def __init__(self, body_color=SNAKE_COLOR):
         super().__init__(body_color)
         self.reset()
@@ -76,6 +78,7 @@ class Snake(GameObject):
         self.direction = RIGHT
         self.next_direction = None
         self.last = None
+        self._needs_full_redraw = True
 
     def get_head_position(self):
         return self.positions[0]
@@ -87,37 +90,41 @@ class Snake(GameObject):
             self.next_direction = None
 
     def move(self, grow=False):
-        """Move the snake one grid cell."""
         head_x, head_y = self.get_head_position()
         dx, dy = self.direction
-        new_x = (head_x + dx * GRID_SIZE) % SCREEN_WIDTH
-        new_y = (head_y + dy * GRID_SIZE) % SCREEN_HEIGHT
-        new_head = (new_x, new_y)
+        new_head = (
+            (head_x + dx * GRID_SIZE) % SCREEN_WIDTH,
+            (head_y + dy * GRID_SIZE) % SCREEN_HEIGHT
+        )
 
-        # Self-collision check (ignore the tail, which will move away)
         if new_head in self.positions[:-1]:
             self.reset()
             return
 
         self.positions.insert(0, new_head)
-
         if grow:
             self.last = None
+            if len(self.positions) > Snake.record:
+                Snake.record = len(self.positions)
+                update_caption()
         else:
             self.last = self.positions.pop()
 
     def draw(self, surface):
-        # Erase the old tail
+        if self._needs_full_redraw:
+            surface.fill(BOARD_BACKGROUND_COLOR)
+            for position in self.positions:
+                self.draw_cell(surface, position, self.body_color)
+            self._needs_full_redraw = False
+            return
+
         if self.last:
             self.draw_cell(surface, self.last, BOARD_BACKGROUND_COLOR)
+        self.draw_cell(surface, self.get_head_position(), self.body_color)
 
-        # Draw body
-        for position in self.positions:
-            self.draw_cell(surface, position, self.body_color)
 
-        # Draw head with a border
-        head = self.get_head_position()
-        self.draw_cell(surface, head, BORDER_COLOR)
+def update_caption():
+    pygame.display.set_caption(f'{TITLE} — рекорд: {Snake.record}')
 
 
 def handle_keys(snake):
@@ -143,6 +150,7 @@ def handle_keys(snake):
 def main():
     """Main game loop."""
     pygame.init()
+    update_caption()
     snake = Snake()
     apple = Apple()
 
@@ -168,7 +176,6 @@ def main():
             while apple.position in snake.positions:
                 apple.randomize_position()
 
-        screen.fill(BOARD_BACKGROUND_COLOR)
         apple.draw(screen)
         snake.draw(screen)
         pygame.display.update()
